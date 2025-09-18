@@ -12,6 +12,7 @@ const LoginPage = () => {
   const onFinish = async (values) => {
     const { email, password } = values;
     const res = await loginApi(email, password);
+    // navigate("/home");
 
     if (res && res.EC === 0) {
       localStorage.setItem("access_token", res.access_token);
@@ -29,7 +30,7 @@ const LoginPage = () => {
         },
       });
 
-      navigate("/");
+      navigate("/home");
     } else {
       notification.error({
         message: "Đăng nhập thất bại",

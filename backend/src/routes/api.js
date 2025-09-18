@@ -1,6 +1,6 @@
 const express = require("express");
 const { createUser, handleLogin, getUser, getAccount, forgotPassword, verifyOtp, resetPassword} = require("../controllers/userController");
-const { getVehicles } = require("../controllers/vehicleController");
+const { getVehicles, getFeaturedViewed, getFeaturedFavorites } = require("../controllers/vehicleController");
 const auth = require("../middleware/auth");
 const delay = require("../middleware/delay");
 
@@ -15,5 +15,7 @@ routerAPI.post("/forgot-password", forgotPassword);
 routerAPI.post("/verify-otp", verifyOtp);
 routerAPI.post("/reset-password", resetPassword);
 routerAPI.get("/vehicles", getVehicles);
+routerAPI.get("/vehicles-favorirte", getFeaturedFavorites);
+routerAPI.get("/vehicles-view", getFeaturedViewed);
 
 module.exports = routerAPI;

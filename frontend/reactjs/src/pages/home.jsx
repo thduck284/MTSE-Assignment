@@ -1,7 +1,17 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Card, Row, Col, Spin, Alert, Pagination, Input, Select, Button, Space, Tag } from "antd";
-import { SearchOutlined, FilterOutlined, ClearOutlined, CarOutlined } from "@ant-design/icons";
-import { getVehiclesApi } from "../util/api";
+import { Card, Row, Col, Spin, Alert, Pagination, Input, Select, Button, Space, Tag, message } from "antd";
+import { 
+  SearchOutlined, 
+  FilterOutlined, 
+  ClearOutlined, 
+  CarOutlined,
+  HeartOutlined,
+  HeartFilled,
+  EyeOutlined,
+  UserOutlined,
+  CommentOutlined
+} from "@ant-design/icons";
+import { getVehiclesApi, getFeaturedFavoritesApi, getFeaturedViewedApi } from "../util/api";
 import { debounce } from "lodash";
 
 const { Meta } = Card;
@@ -15,7 +25,6 @@ const HomePage = () => {
   const [total, setTotal] = useState(0);
   const [pageSize] = useState(6);
   
-  // Filter states
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedBrand, setSelectedBrand] = useState("");
   const [selectedModel, setSelectedModel] = useState("");
@@ -24,8 +33,32 @@ const HomePage = () => {
   const [selectedStatus, setSelectedStatus] = useState("");
   const [showFilters, setShowFilters] = useState(false);
 
-  // For storing all available filter options
   const [allVehicles, setAllVehicles] = useState([]);
+  const [favorites, setFavorites] = useState(new Set());
+  const [viewCounts, setViewCounts] = useState({});
+  const [featuredFavorites, setFeaturedFavorites] = useState([]);
+  const [featuredViewed, setFeaturedViewed] = useState([]);
+  const [vehicleStats, setVehicleStats] = useState({});
+
+  // Generate random stats for each vehicle
+  const generateVehicleStats = (vehicleId) => {
+    if (vehicleStats[vehicleId]) {
+      return vehicleStats[vehicleId];
+    }
+    
+    const stats = {
+      buyers: Math.floor(Math.random() * 50) + 1, // 1-50 người mua
+      comments: Math.floor(Math.random() * 20) + 1, // 1-20 bình luận
+      views: Math.floor(Math.random() * 500) + 100, // 100-600 lượt xem
+    };
+    
+    setVehicleStats(prev => ({
+      ...prev,
+      [vehicleId]: stats
+    }));
+    
+    return stats;
+  };
 
   const fetchVehicles = async (page = 1, search = "") => {
     try {
@@ -44,10 +77,8 @@ const HomePage = () => {
     }
   };
 
-  // Fetch all vehicles for filter options (only once)
   const fetchAllVehicles = async () => {
     try {
-      // Fetch with a large limit to get all vehicles for filter options
       const response = await getVehiclesApi(1, 1000, "");
       setAllVehicles(response.vehicles);
     } catch (err) {
@@ -55,7 +86,47 @@ const HomePage = () => {
     }
   };
 
-  // Debounced search function
+  const fetchFeaturedData = async () => {
+    try {
+      const [favoritesResponse, viewedResponse] = await Promise.all([
+        getFeaturedFavoritesApi(3),
+        getFeaturedViewedApi(3)
+      ]);
+      
+      setFeaturedFavorites(favoritesResponse.vehicles || []);
+      setFeaturedViewed(viewedResponse.vehicles || []);
+    } catch (err) {
+      console.error("Error fetching featured data:", err);
+    }
+  };
+
+  const handleFavorite = async (vehicleId) => {
+    const newFavorites = new Set(favorites);
+    
+    if (favorites.has(vehicleId)) {
+      newFavorites.delete(vehicleId);
+      message.success("Đã xóa khỏi danh sách yêu thích");
+    } else {
+      newFavorites.add(vehicleId);
+      message.success("Đã thêm vào danh sách yêu thích");
+    }
+    
+    setFavorites(newFavorites);
+    
+    // Có thể gọi API để lưu favorite vào backend
+    // await toggleFavoriteApi(vehicleId);
+  };
+
+  const handleView = (vehicleId) => {
+    setViewCounts(prev => ({
+      ...prev,
+      [vehicleId]: (prev[vehicleId] || 0) + 1
+    }));
+    
+    // Có thể gọi API để tăng view count
+    // await incrementViewApi(vehicleId);
+  };
+
   const debouncedSearch = useCallback(
     debounce((searchValue) => {
       setCurrentPage(1);
@@ -70,9 +141,9 @@ const HomePage = () => {
 
   useEffect(() => {
     fetchAllVehicles();
+    fetchFeaturedData();
   }, []);
 
-  // Handle search term change
   useEffect(() => {
     if (searchTerm !== "") {
       debouncedSearch(searchTerm);
@@ -82,7 +153,6 @@ const HomePage = () => {
     }
   }, [searchTerm, debouncedSearch]);
 
-  // Client-side filtering for additional filters (brand, model, etc.)
   const getFilteredVehicles = () => {
     let filtered = [...vehicles];
 
@@ -111,7 +181,6 @@ const HomePage = () => {
 
   const filteredVehicles = getFilteredVehicles();
 
-  // Get unique values for filters from all vehicles
   const getBrands = () => [...new Set(allVehicles.map(car => car.brand))];
   const getModels = () => [...new Set(allVehicles.map(car => car.model))];
   const getYears = () => [...new Set(allVehicles.map(car => car.year))].sort((a, b) => b - a);
@@ -155,6 +224,92 @@ const HomePage = () => {
     }
   };
 
+  const renderFeaturedSection = (title, vehicles, icon) => {
+    if (!vehicles.length) return null;
+    
+    return (
+      <div style={{
+        background: "rgba(255, 255, 255, 0.95)",
+        borderRadius: "20px",
+        padding: "25px",
+        marginBottom: "30px",
+        backdropFilter: "blur(10px)",
+        boxShadow: "0 10px 30px rgba(0,0,0,0.1)"
+      }}>
+        <h3 style={{
+          fontSize: "1.5rem",
+          fontWeight: "600",
+          color: "#2c3e50",
+          marginBottom: "20px",
+          display: "flex",
+          alignItems: "center"
+        }}>
+          {icon}
+          <span style={{ marginLeft: "10px" }}>{title}</span>
+        </h3>
+        <Row gutter={[16, 16]}>
+          {vehicles.slice(0, 3).map((car) => {
+            const stats = generateVehicleStats(car.id);
+            return (
+              <Col key={car.id} xs={24} sm={8}>
+                <Card
+                  size="small"
+                  hoverable
+                  style={{
+                    borderRadius: "12px",
+                    overflow: "hidden",
+                    border: "none",
+                    boxShadow: "0 5px 15px rgba(0,0,0,0.08)"
+                  }}
+                  cover={
+                    <div style={{ height: "120px", overflow: "hidden", position: "relative" }}>
+                      <img
+                        alt={car.model}
+                        src={`http://localhost:8080/public${car.image_url}`}
+                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        onError={(e) => {
+                          e.target.src = "/placeholder-car.png";
+                        }}
+                      />
+                      <Button
+                        type="text"
+                        shape="circle"
+                        icon={favorites.has(car.id) ? <HeartFilled style={{ color: "#ff4d4f" }} /> : <HeartOutlined />}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleFavorite(car.id);
+                        }}
+                        style={{
+                          position: "absolute",
+                          top: "8px",
+                          right: "8px",
+                          background: "rgba(255, 255, 255, 0.9)"
+                        }}
+                      />
+                    </div>
+                  }
+                >
+                  <div style={{ padding: "8px" }}>
+                    <h5 style={{ margin: "0 0 5px 0", fontSize: "0.9rem" }}>
+                      {car.brand} {car.model}
+                    </h5>
+                    <div style={{ fontSize: "0.8rem", color: "#666" }}>
+                      <Space size="small">
+                        <span><EyeOutlined /> {stats.views}</span>
+                        <span><UserOutlined /> {stats.buyers}</span>
+                        <span><CommentOutlined /> {stats.comments}</span>
+                      </Space>
+                    </div>
+                  </div>
+                </Card>
+              </Col>
+            );
+          })}
+        </Row>
+      </div>
+    );
+  };
+
   if (error) {
     return (
       <div style={{ padding: 20 }}>
@@ -180,7 +335,6 @@ const HomePage = () => {
       padding: "20px"
     }}>
       <div style={{ maxWidth: "1400px", margin: "0 auto" }}>
-        {/* Header */}
         <div style={{
           background: "rgba(255, 255, 255, 0.95)",
           borderRadius: "20px",
@@ -206,7 +360,6 @@ const HomePage = () => {
             </p>
           </div>
 
-          {/* Search and Filter Controls */}
           <div style={{ marginBottom: "20px" }}>
             <Row gutter={[16, 16]} align="middle">
               <Col xs={24} sm={12} md={8}>
@@ -244,7 +397,6 @@ const HomePage = () => {
             </Row>
           </div>
 
-          {/* Filter Panel */}
           {showFilters && (
             <div style={{
               background: "#f8f9fa",
@@ -332,7 +484,6 @@ const HomePage = () => {
             </div>
           )}
 
-          {/* Results count */}
           <div style={{ marginTop: "20px", textAlign: "center" }}>
             <Tag color="blue" style={{ fontSize: "14px", padding: "5px 15px" }}>
               Tìm thấy {filteredVehicles.length} xe
@@ -341,106 +492,179 @@ const HomePage = () => {
           </div>
         </div>
 
-        {/* Vehicle Cards */}
+        {/* Featured Sections */}
+        {renderFeaturedSection("Xe Được Yêu Thích Nhất", featuredFavorites, <HeartFilled style={{ color: "#ff4d4f" }} />)}
+        {renderFeaturedSection("Xe Được Xem Nhiều Nhất", featuredViewed, <EyeOutlined style={{ color: "#1890ff" }} />)}
+
         <Spin spinning={loading} tip="Đang tải danh sách xe..." size="large">
           <Row gutter={[24, 24]}>
-            {filteredVehicles.map((car) => (
-              <Col key={car.id} xs={24} sm={12} md={8} lg={6}>
-                <Card
-                  hoverable
-                  style={{
-                    borderRadius: "20px",
-                    overflow: "hidden",
-                    height: "100%",
-                    border: "none",
-                    boxShadow: "0 10px 30px rgba(0,0,0,0.1)",
-                    transition: "all 0.3s ease",
-                  }}
-                  bodyStyle={{ padding: "20px" }}
-                  cover={
-                    <div style={{ 
-                      height: "220px", 
+            {filteredVehicles.map((car) => {
+              const stats = generateVehicleStats(car.id);
+              return (
+                <Col key={car.id} xs={24} sm={12} md={8} lg={6}>
+                  <Card
+                    hoverable
+                    style={{
+                      borderRadius: "20px",
                       overflow: "hidden",
-                      position: "relative"
-                    }}>
-                      <img
-                        alt={car.model}
-                        src={`http://localhost:8080/public${car.image_url}`}
-                        style={{ 
-                          width: "100%",
-                          height: "100%",
-                          objectFit: "cover",
-                          transition: "transform 0.3s ease"
-                        }}
-                        onError={(e) => {
-                          e.target.src = "/placeholder-car.png";
-                        }}
-                      />
-                      <div style={{
-                        position: "absolute",
-                        top: "15px",
-                        right: "15px"
+                      height: "100%",
+                      border: "none",
+                      boxShadow: "0 10px 30px rgba(0,0,0,0.1)",
+                      transition: "all 0.3s ease",
+                    }}
+                    bodyStyle={{ padding: "20px" }}
+                    cover={
+                      <div style={{ 
+                        height: "220px", 
+                        overflow: "hidden",
+                        position: "relative"
                       }}>
-                        <Tag 
-                          color={getStatusColor(car.status)}
+                        <img
+                          alt={car.model}
+                          src={`http://localhost:8080/public${car.image_url}`}
                           style={{ 
-                            fontWeight: "600",
-                            borderRadius: "20px",
-                            border: "none"
+                            width: "100%",
+                            height: "100%",
+                            objectFit: "cover",
+                            transition: "transform 0.3s ease"
                           }}
-                        >
-                          {getStatusText(car.status)}
-                        </Tag>
+                          onError={(e) => {
+                            e.target.src = "/placeholder-car.png";
+                          }}
+                          onClick={() => handleView(car.id)}
+                        />
+                        <div style={{
+                          position: "absolute",
+                          top: "15px",
+                          right: "15px"
+                        }}>
+                          <Tag 
+                            color={getStatusColor(car.status)}
+                            style={{ 
+                              fontWeight: "600",
+                              borderRadius: "20px",
+                              border: "none"
+                            }}
+                          >
+                            {getStatusText(car.status)}
+                          </Tag>
+                        </div>
+                        <div style={{
+                          position: "absolute",
+                          top: "15px",
+                          left: "15px"
+                        }}>
+                          <Button
+                            type="text"
+                            shape="circle"
+                            icon={favorites.has(car.id) ? <HeartFilled style={{ color: "#ff4d4f" }} /> : <HeartOutlined />}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleFavorite(car.id);
+                            }}
+                            style={{
+                              background: "rgba(255, 255, 255, 0.9)",
+                              border: "none"
+                            }}
+                          />
+                        </div>
+                        <div style={{
+                          position: "absolute",
+                          bottom: "15px",
+                          left: "15px",
+                          background: "rgba(0, 0, 0, 0.7)",
+                          color: "white",
+                          padding: "5px 10px",
+                          borderRadius: "15px",
+                          fontSize: "0.8rem"
+                        }}>
+                          <EyeOutlined style={{ marginRight: "5px" }} />
+                          {stats.views + (viewCounts[car.id] || 0)}
+                        </div>
+                      </div>
+                    }
+                  >
+                    <div style={{ height: "100%" }}>
+                      <h3 style={{
+                        fontSize: "1.3rem",
+                        fontWeight: "700",
+                        margin: "0 0 10px 0",
+                        color: "#2c3e50"
+                      }}>
+                        {car.brand} {car.model}
+                      </h3>
+                      
+                      <p style={{
+                        color: "#7f8c8d",
+                        fontSize: "0.95rem",
+                        lineHeight: "1.5",
+                        marginBottom: "15px"
+                      }}>
+                        {car.description}
+                      </p>
+
+                      <div style={{ marginTop: "auto" }}>
+                        <Row gutter={[8, 8]}>
+                          <Col span={12}>
+                            <div style={{ fontSize: "0.9rem", color: "#34495e" }}>
+                              <strong>Năm:</strong> {car.year}
+                            </div>
+                          </Col>
+                          <Col span={12}>
+                            <div style={{ fontSize: "0.9rem", color: "#34495e" }}>
+                              <strong>Màu:</strong> {car.color}
+                            </div>
+                          </Col>
+                          <Col span={24}>
+                            <div style={{ fontSize: "0.9rem", color: "#34495e" }}>
+                              <strong>Km:</strong> {car.mileage.toLocaleString()} km
+                            </div>
+                          </Col>
+                        </Row>
+
+                        {/* Stats Section */}
+                        <div style={{
+                          marginTop: "15px",
+                          padding: "10px",
+                          background: "#f8f9fa",
+                          borderRadius: "10px",
+                          border: "1px solid #e9ecef"
+                        }}>
+                          <Row gutter={[8, 8]} style={{ fontSize: "0.85rem", color: "#666" }}>
+                            <Col span={8} style={{ textAlign: "center" }}>
+                              <div>
+                                <UserOutlined style={{ color: "#52c41a", marginBottom: "2px" }} />
+                                <div style={{ fontWeight: "600", color: "#52c41a" }}>{stats.buyers}</div>
+                                <div>Người mua</div>
+                              </div>
+                            </Col>
+                            <Col span={8} style={{ textAlign: "center" }}>
+                              <div>
+                                <CommentOutlined style={{ color: "#1890ff", marginBottom: "2px" }} />
+                                <div style={{ fontWeight: "600", color: "#1890ff" }}>{stats.comments}</div>
+                                <div>Bình luận</div>
+                              </div>
+                            </Col>
+                            <Col span={8} style={{ textAlign: "center" }}>
+                              <div>
+                                <EyeOutlined style={{ color: "#722ed1", marginBottom: "2px" }} />
+                                <div style={{ fontWeight: "600", color: "#722ed1" }}>
+                                  {stats.views + (viewCounts[car.id] || 0)}
+                                </div>
+                                <div>Lượt xem</div>
+                              </div>
+                            </Col>
+                          </Row>
+                        </div>
                       </div>
                     </div>
-                  }
-                >
-                  <div style={{ height: "100%" }}>
-                    <h3 style={{
-                      fontSize: "1.3rem",
-                      fontWeight: "700",
-                      margin: "0 0 10px 0",
-                      color: "#2c3e50"
-                    }}>
-                      {car.brand} {car.model}
-                    </h3>
-                    
-                    <p style={{
-                      color: "#7f8c8d",
-                      fontSize: "0.95rem",
-                      lineHeight: "1.5",
-                      marginBottom: "15px"
-                    }}>
-                      {car.description}
-                    </p>
-
-                    <div style={{ marginTop: "auto" }}>
-                      <Row gutter={[8, 8]}>
-                        <Col span={12}>
-                          <div style={{ fontSize: "0.9rem", color: "#34495e" }}>
-                            <strong>Năm:</strong> {car.year}
-                          </div>
-                        </Col>
-                        <Col span={12}>
-                          <div style={{ fontSize: "0.9rem", color: "#34495e" }}>
-                            <strong>Màu:</strong> {car.color}
-                          </div>
-                        </Col>
-                        <Col span={24}>
-                          <div style={{ fontSize: "0.9rem", color: "#34495e" }}>
-                            <strong>Km:</strong> {car.mileage.toLocaleString()} km
-                          </div>
-                        </Col>
-                      </Row>
-                    </div>
-                  </div>
-                </Card>
-              </Col>
-            ))}
+                  </Card>
+                </Col>
+              );
+            })}
           </Row>
         </Spin>
 
-        {/* No results message */}
         {!loading && filteredVehicles.length === 0 && (
           <div style={{
             textAlign: "center",
@@ -458,7 +682,6 @@ const HomePage = () => {
           </div>
         )}
 
-        {/* Pagination */}
         {!loading && total > pageSize && filteredVehicles.length > 0 && (
           <div style={{
             textAlign: "center",

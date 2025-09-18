@@ -23,4 +23,28 @@ const getVehicles = (req, res) => {
   }
 };
 
-module.exports = { getVehicles };
+const getFeaturedFavorites = (req, res) => {
+  try {
+    const { limit = 3 } = req.query;
+    const vehicles = vehicleService.getFeaturedFavorites(parseInt(limit));
+    res.json({ vehicles });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+const getFeaturedViewed = (req, res) => {
+  try {
+    const { limit = 3 } = req.query;
+    const vehicles = vehicleService.getFeaturedViewed(parseInt(limit));
+    res.json({ vehicles });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+module.exports = { 
+  getVehicles, 
+  getFeaturedFavorites, 
+  getFeaturedViewed 
+};

@@ -1,0 +1,15 @@
+[
+    {
+      "user_id": 101,
+      "favorites": [1, 2, 5, 15]
+    },
+    {
+      "user_id": 102,
+      "favorites": [3, 7, 11, 16]
+    },
+    {
+      "user_id": 103,
+      "favorites": [4, 6, 13, 18]
+    }
+  ]
+  

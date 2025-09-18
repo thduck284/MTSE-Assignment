@@ -1,9 +1,5 @@
 import React, { useContext, useState } from "react";
-import {
-  UsergroupAddOutlined,
-  HomeOutlined,
-  SettingOutlined,
-} from "@ant-design/icons";
+import { HomeOutlined, UsergroupAddOutlined, SettingOutlined } from "@ant-design/icons";
 import { Menu } from "antd";
 import { Link, useNavigate } from "react-router-dom";
 import { AuthContext } from "../auth.context";
@@ -11,30 +7,25 @@ import { AuthContext } from "../auth.context";
 const Header = () => {
   const navigate = useNavigate();
   const { auth, setAuth } = useContext(AuthContext);
-
   const [current, setCurrent] = useState("home");
 
   const handleLogout = () => {
     localStorage.removeItem("access_token");
     setAuth({
       isAuthenticated: false,
-      user: {
-        email: "",
-        name: "",
-      },
+      user: { email: "", name: "" },
     });
     setCurrent("home");
-    navigate("/");
+    navigate("/login"); 
   };
 
-  const onClick = (e) => {
-    console.log("click", e);
+  const handleMenuClick = (e) => {
     setCurrent(e.key);
   };
 
-  const items = [
+  const menuItems = [
     {
-      label: <Link to="/">Home Page</Link>,
+      label: <Link to="/home">Home</Link>,
       key: "home",
       icon: <HomeOutlined />,
     },
@@ -48,15 +39,15 @@ const Header = () => {
         ]
       : []),
     {
-      label: `Welcome ${auth?.user?.email ?? ""}`,
-      key: "SubMenu",
+      label: `Welcome ${auth?.user?.email || ""}`,
+      key: "account",
       icon: <SettingOutlined />,
       children: auth.isAuthenticated
         ? [
             {
               label: (
                 <span onClick={handleLogout} style={{ cursor: "pointer" }}>
-                  Đăng xuất
+                  Đăng ký
                 </span>
               ),
               key: "logout",
@@ -67,12 +58,22 @@ const Header = () => {
               label: <Link to="/login">Đăng nhập</Link>,
               key: "login",
             },
+            {
+              label: <Link to="/register">Đăng ký</Link>,
+              key: "register",
+            },
           ],
     },
   ];
 
   return (
-    <Menu onClick={onClick} selectedKeys={[current]} mode="horizontal" items={items} />
+    <Menu
+      theme="light"
+      mode="horizontal"
+      selectedKeys={[current]}
+      onClick={handleMenuClick}
+      items={menuItems}
+    />
   );
 };
 

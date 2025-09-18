@@ -38,6 +38,18 @@ const getVehiclesApi = async (page = 1, limit = 6, searchTerm = "") => {
   });
 };
 
+const getFeaturedFavoritesApi = async (limit = 3) => {
+  return await axios.get("/v1/api/vehicles-favorirte", {
+    params: { limit }
+  });
+};
+
+const getFeaturedViewedApi = async (limit = 3) => {
+  return await axios.get("/v1/api/vehicles-view", {
+    params: { limit }
+  });
+};
+
 export {
   createUserApi,
   loginApi,
@@ -46,4 +58,6 @@ export {
   verifyOtpApi,
   resetPasswordApi,
   getVehiclesApi,
+  getFeaturedFavoritesApi,
+  getFeaturedViewedApi,
 };
